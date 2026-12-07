@@ -1,0 +1,6 @@
+# токен Twitch для фильтра фолловеров
+follow.secret.json
+*.secret.*
+# сборка: с follow.secret.json в неё вшивается токен
+zverki.html
+node_modules/

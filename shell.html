@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<!-- Зверьки чата. Каждый, кто пишет в чат, появляется случайным зверьком 1-й стадии и эволюционирует
+     каждые 5 сообщений. Команды (с «!» или без): «атаковать ник» / «атаковать @ник», «обнять ник», «сменить», «дуэль ник»;
+     «зверобой» (стример и модераторы) — битва всех зверьков на экране.
+     Чат читается анонимно (justinfan, только чтение). Параметры: ?channel=имя_канала  ?test=1  ?only=fox,dragon
+     Исходники: art.js (рисунки), engine.js (движок), shell.html (стили); собирается node build.js в zverki.html -->
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transparent}
+#fx{position:absolute;left:0;top:0;z-index:8000;pointer-events:none}
+.u{position:absolute;left:0;top:0;will-change:transform}
+.j,.f,.p,.b,.v{position:absolute;inset:0}
+.sh{position:absolute;left:18%;width:64%;bottom:-5%;height:13%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.4),rgba(0,0,0,0))}
+svg{width:100%;height:100%;overflow:visible}
+.n{position:absolute;bottom:calc(100% - 2px + var(--gap,0px) + var(--tier,0) * 26px);left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center;text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased;
+   font:900 20px/1.1 "Segoe UI Black","Segoe UI",Arial,sans-serif;color:#fff}
+.nm{display:inline-block;text-transform:uppercase;letter-spacing:.7px;text-shadow:2.0px 0.0px 0 #000,-2.0px 0.0px 0 #000,0.0px 2.0px 0 #000,0.0px -2.0px 0 #000,1.4px 1.4px 0 #000,-1.4px 1.4px 0 #000,1.4px -1.4px 0 #000,-1.4px -1.4px 0 #000,3.2px 0.0px 0 #000,-3.2px 0.0px 0 #000,0.0px 3.2px 0 #000,0.0px -3.2px 0 #000,2.2px 2.2px 0 #000,-2.2px 2.2px 0 #000,2.2px -2.2px 0 #000,-2.2px -2.2px 0 #000,0 3px 5px rgba(0,0,0,.55)}
+.say{position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);transform-origin:50% 100%;width:max-content;max-width:300px;
+   white-space:normal;overflow-wrap:anywhere;text-align:left;padding:5px 11px 6px;border-radius:13px;background:rgba(255,255,255,.96);color:#1b1b2a;
+   font:600 18px/1.25 "Segoe UI Semibold","Segoe UI",Arial,sans-serif;text-rendering:geometricPrecision;text-shadow:none;box-shadow:0 2px 8px rgba(0,0,0,.45);opacity:0;transition:opacity .5s}
+.say::after{content:"";position:absolute;left:50%;top:100%;margin-left:-7px;border:7px solid transparent;border-top-color:rgba(255,255,255,.96)}
+.say.on{opacity:1;animation:sayin .28s cubic-bezier(.3,1.6,.5,1)}
+@keyframes sayin{from{transform:translateX(-50%) scale(.4)}to{transform:translateX(-50%) scale(1)}}
+.lv{margin-left:3px;font-size:17px;color:#ffd84a;letter-spacing:-1px;text-shadow:2.0px 0.0px 0 #000,-2.0px 0.0px 0 #000,0.0px 2.0px 0 #000,0.0px -2.0px 0 #000,1.4px 1.4px 0 #000,-1.4px 1.4px 0 #000,1.4px -1.4px 0 #000,-1.4px -1.4px 0 #000}
+/* живость рисунков */
+.eye{transform-box:fill-box;transform-origin:50% 50%;animation:blink 5s var(--bd) infinite}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+.v{transform-origin:50% 100%;animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,.975)}}
+.tail{transform-box:fill-box;transform-origin:var(--o,90% 90%);animation:wag 1.3s ease-in-out infinite alternate}
+@keyframes wag{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+.wing{transform-box:fill-box;transform-origin:var(--o,50% 100%);animation:flap .34s ease-in-out infinite alternate}
+@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(.25)}}
+.flick{transform-box:fill-box;transform-origin:var(--o,50% 100%);animation:flick .22s ease-in-out infinite alternate}
+@keyframes flick{from{transform:scale(1,1)}to{transform:scale(.86,1.14)}}
+.tent{transform-box:fill-box;transform-origin:50% 0;animation:tent 1.1s ease-in-out infinite alternate}
+@keyframes tent{from{transform:skewX(-10deg)}to{transform:skewX(10deg)}}
+/* реакции */
+.j.jump{animation:jump .7s ease-out}
+@keyframes jump{0%{transform:translateY(0)}35%{transform:translateY(-80px)}70%{transform:translateY(-8px)}100%{transform:translateY(0)}}
+.p.pop{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.3)}100%{transform:scale(1)}}
+.p.spawn{animation:spawn .55s cubic-bezier(.3,1.6,.5,1)}
+@keyframes spawn{0%{transform:scale(0)}100%{transform:scale(1)}}
+.p.charge{animation:charge .42s ease-in}
+@keyframes charge{0%{transform:scale(1)}70%{transform:translateX(-8px) scale(1.12,.9)}100%{transform:translateX(6px) scale(.95,1.06)}}
+.p.lunge{animation:lunge .4s ease-out}
+@keyframes lunge{0%{transform:translateX(0)}30%{transform:translateX(40px) scale(1.15,.9)}100%{transform:translateX(0)}}
+.p.crouch{animation:crouch .2s ease-in}
+@keyframes crouch{0%{transform:scale(1)}100%{transform:scale(1.15,.8);transform-origin:50% 100%}}
+.p.windup{animation:windup .24s ease-out;transform-origin:50% 100%}
+@keyframes windup{0%{transform:none}60%{transform:translateX(-7px) scale(1.07,.9)}100%{transform:translateX(4px) scale(.96,1.05)}}
+.p.recoil{animation:recoil .32s ease-out;transform-origin:50% 100%}
+@keyframes recoil{0%{transform:none}18%{transform:translateX(-9px) scale(.94,1.05)}100%{transform:none}}
+.p.land{animation:land .34s ease-out;transform-origin:50% 100%}
+@keyframes land{0%{transform:scale(1.2,.78)}45%{transform:scale(.95,1.06)}100%{transform:none}}
+.f{transition:transform .17s ease-out}
+.p.hurtS{animation:hurtS .3s ease-out;transform-origin:50% 100%}
+@keyframes hurtS{0%{filter:brightness(2.4);transform:translateX(-4px) scale(1.04,.96)}35%{filter:none;transform:translateX(3px)}100%{transform:none}}
+.p.dodge{animation:dodge .3s ease-out}
+@keyframes dodge{0%{transform:none;opacity:1}30%{transform:translateX(-16px) scale(.95,1.04);opacity:.5}100%{transform:none;opacity:1}}
+.p.taunt{animation:taunt .9s ease-in-out;transform-origin:50% 100%}
+@keyframes taunt{0%{transform:none}20%{transform:scale(1.1,1.08)}35%{transform:scale(1.1,1.08) rotate(-6deg)}50%{transform:scale(1.1,1.08) rotate(6deg)}65%{transform:scale(1.1,1.08) rotate(-4deg)}100%{transform:none}}
+.p.flex{animation:flex .8s ease-in-out;transform-origin:50% 100%}
+@keyframes flex{0%{transform:none}35%{transform:scale(1.08,.88)}65%{transform:scale(.95,1.07)}100%{transform:none}}
+.p.stretch{animation:stretch 1.3s ease-in-out;transform-origin:50% 100%}
+@keyframes stretch{0%{transform:none}30%{transform:scale(1.1,.9) translateX(-4px)}55%{transform:scale(.94,1.08) translateX(3px)}100%{transform:none}}
+/* призрачная полоска здоровья: отнятый кусок остаётся белым и стекает с задержкой */
+.hp{position:relative}
+.hp b{position:absolute;left:0;top:0;height:100%;width:100%;background:#fff;opacity:.85;transition:width .5s ease-in .35s}
+.hp i{position:relative}
+/* заставка суперприёма: полоса через экран, боец и название приёма */
+.cut{position:absolute;left:0;top:290px;width:1920px;height:190px;z-index:9700;pointer-events:none;overflow:hidden}
+.cutb{position:absolute;inset:0;background:linear-gradient(180deg,var(--cc) 0,rgba(12,10,24,.62) 9%,rgba(12,10,24,.62) 91%,var(--cc) 100%);animation:cutb 1.15s ease-out forwards;transform-origin:50% 50%}
+.cutb::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.13) 0 2px,transparent 2px 70px);animation:cutl .25s linear infinite}
+@keyframes cutl{to{background-position:-70px 0}}
+@keyframes cutb{0%{transform:scaleY(0)}12%{transform:scaleY(1)}84%{transform:scaleY(1);opacity:1}100%{transform:scaleY(0);opacity:0}}
+.cutp{position:absolute;left:260px;top:-35px;width:260px;height:260px;animation:cutp 1.15s cubic-bezier(.2,.8,.3,1) forwards}
+.cutp img{width:100%;height:100%;filter:drop-shadow(0 0 16px var(--cc))}
+@keyframes cutp{0%{transform:translateX(-520px);opacity:0}14%{transform:translateX(0);opacity:1}84%{transform:translateX(50px);opacity:1}100%{transform:translateX(160px);opacity:0}}
+.cutt{position:absolute;left:600px;top:34px;white-space:nowrap;animation:cutt 1.15s cubic-bezier(.2,.8,.3,1) forwards}
+.cutt b{display:block;font:900 30px "Segoe UI Black","Segoe UI",Arial,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:1px;text-shadow:0 2px 0 #000,0 0 10px rgba(0,0,0,.6)}
+.cutt i{display:block;font:900 64px/1.05 "Segoe UI Black","Segoe UI",Arial,sans-serif;font-style:italic;color:var(--cc);text-shadow:3px 0 0 #000,-3px 0 0 #000,0 3px 0 #000,0 -3px 0 #000,2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,0 0 22px var(--cc)}
+@keyframes cutt{0%{transform:translateX(700px);opacity:0}16%{transform:translateX(0);opacity:1}84%{transform:translateX(-40px);opacity:1}100%{transform:translateX(-160px);opacity:0}}
+.cut.r .cutp{left:auto;right:260px}.cut.r .cutp img{transform:scaleX(-1)}
+.cut.r .cutt{left:auto;right:600px;text-align:right}
+#gd{position:absolute;left:0;top:920px;z-index:1;pointer-events:none}
+/* нагрузка: при толпе / медленных кадрах мелкая «живость» рисунков выключается */
+.lite .eye,.lite .tail,.lite .flick,.lite .wing,.lite .tent,.lite .cwing{animation:none}
+.lite .cutb::after{animation:none}
+.p.hurt{animation:hurt .55s linear}
+@keyframes hurt{0%{filter:brightness(5) saturate(0);transform:scale(1.12,.88)}10%{filter:brightness(5) saturate(0);transform:translateX(-10px) scale(1.05,.95)}
+  22%{filter:none;transform:translateX(9px)}36%{transform:translateX(-7px)}
+  48%{filter:brightness(1.4) sepia(.7) saturate(5) hue-rotate(-35deg);transform:translateX(5px)}62%{filter:none;transform:translateX(-3px)}100%{transform:none}}
+.cwing{transform-box:view-box;animation:cflap .45s ease-in-out infinite alternate}
+@keyframes cflap{from{transform:scaleY(1)}to{transform:scaleY(.2)}}
+.v.burn{filter:sepia(.45) saturate(1.8) brightness(.92) drop-shadow(0 0 6px #ff6a10)}
+.v.wet{filter:saturate(.85) brightness(.95) drop-shadow(0 0 4px #4ab4ff)}
+.v.shock{animation:shock .09s steps(2) infinite}
+@keyframes shock{0%{filter:brightness(2.2) drop-shadow(0 0 6px #ffe14a)}100%{filter:brightness(.7) contrast(1.4)}}
+.v.shade{filter:grayscale(.6) brightness(.7) drop-shadow(0 0 8px #8a40ff)}
+.v.frozen{filter:saturate(.35) brightness(1.2) hue-rotate(160deg);animation:none}
+.v.chill{filter:saturate(.55) brightness(1.12) drop-shadow(0 0 6px #8ae6ff)}
+.v.tk{filter:drop-shadow(0 0 6px #ff6ad8) drop-shadow(0 0 14px #ff6ad8)}
+.v.sil{filter:brightness(0) invert(1) drop-shadow(0 0 6px #fff) drop-shadow(0 0 16px var(--gc));animation:silp .25s ease-in-out infinite alternate}
+@keyframes silp{from{transform:scale(1)}to{transform:scale(1.06)}}
+.dmg{position:absolute;z-index:9600;white-space:nowrap;text-align:center;font:900 36px "Segoe UI Black","Segoe UI",Arial,sans-serif;color:#fff;
+  text-shadow:0 0 2px #000,2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,0 4px 6px rgba(0,0,0,.6);animation:dmg 1.25s cubic-bezier(.2,.8,.3,1) forwards}
+.dmg.crit{font-size:50px;color:#ffe14a}
+.dmg.rec{font-size:22px;color:#c8c8d8}
+.mvn{position:absolute;z-index:9650;transform:translate(-50%,0);white-space:nowrap;pointer-events:none;font:800 18px "Segoe UI","Segoe UI Semibold",Arial,sans-serif;color:#fff;
+  padding:2px 10px 3px;border-radius:11px;background:rgba(18,14,28,.74);border:2px solid var(--mc);box-shadow:0 0 12px var(--mc);text-shadow:0 1px 2px #000;animation:mvn 1.45s ease-out forwards}
+@keyframes mvn{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}12%{opacity:1;transform:translate(-50%,0) scale(1.1)}22%{transform:translate(-50%,0) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-16px)}}
+.dmg small{display:block;font-size:20px;color:#ff5a3a;letter-spacing:1px}
+@keyframes dmg{0%{transform:translate(-50%,0) scale(.2);opacity:0}12%{transform:translate(-50%,-22px) scale(1.45);opacity:1}26%{transform:translate(-50%,-28px) scale(1)}
+  75%{opacity:1}100%{transform:translate(-50%,-85px) scale(.9);opacity:0}}
+.evo{position:absolute;z-index:9700;white-space:nowrap;text-align:center;transform:translate(-50%,0);font:900 30px "Segoe UI Black","Segoe UI",Arial,sans-serif;color:#fff;
+  text-shadow:0 0 2px #000,2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,0 0 18px var(--gc);animation:evo 2.6s ease-out forwards}
+.evo small{display:block;font-size:18px;color:#ffe14a}
+.bb{position:absolute;left:0;right:0;top:10px;z-index:9800;text-align:center;font:900 24px "Segoe UI Black","Segoe UI",Arial,sans-serif;color:#ffe14a;letter-spacing:1px;opacity:.82;
+  text-shadow:0 0 2px #000,1.5px 1.5px 0 #000,-1.5px -1.5px 0 #000,1.5px -1.5px 0 #000,-1.5px 1.5px 0 #000;pointer-events:none}
+.bb small{display:block;font:700 15px "Segoe UI","Segoe UI Semibold",Arial,sans-serif;color:#fff;letter-spacing:0;margin-top:0}
+.bb.pop{animation:bbpop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bbpop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.zone{position:absolute;top:0;bottom:0;z-index:7000;pointer-events:none;background:linear-gradient(90deg,rgba(255,30,40,.45),rgba(255,30,40,.15));box-shadow:0 0 30px 6px rgba(255,40,50,.5);animation:zoneP .8s ease-in-out infinite alternate}
+.zone.zl{left:0;border-right:4px solid #ff3a3a}
+.zone.zr{right:0;background:linear-gradient(270deg,rgba(255,30,40,.45),rgba(255,30,40,.15));border-left:4px solid #ff3a3a}
+@keyframes zoneP{from{opacity:.65}to{opacity:1}}
+.crw{position:absolute;left:50%;bottom:calc(100% + 6px);width:34px;height:24px;margin-left:-17px;filter:drop-shadow(0 0 6px #ffd23a);animation:crwb 1.4s ease-in-out infinite alternate}
+@keyframes crwb{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+.fighter .nm{color:#ffd6d6}
+.fighter .p::before{content:"";position:absolute;left:-18%;top:-8%;width:136%;height:116%;border-radius:50%;background:radial-gradient(closest-side,var(--ac,#ff3a3a),rgba(0,0,0,0));opacity:.5;z-index:-1;pointer-events:none}
+.kf{position:absolute;right:24px;top:24px;z-index:9900;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+.kfi{padding:5px 14px 6px;border-radius:12px;background:rgba(20,10,30,.78);border:2px solid #ff4a5a;font:700 22px "Segoe UI",Arial,sans-serif;color:#fff;animation:kfin .35s cubic-bezier(.3,1.5,.5,1)}
+.kfi b{color:#ffd23a}.kfi i{color:#ff8a98;font-style:normal}
+@keyframes kfin{from{transform:translateX(60px);opacity:0}to{transform:none;opacity:1}}
+body.shake{animation:shk .32s linear}
+@keyframes shk{0%{transform:translate(0,0)}20%{transform:translate(-9px,5px)}40%{transform:translate(8px,-6px)}60%{transform:translate(-6px,-3px)}80%{transform:translate(4px,4px)}100%{transform:none}}
+.evo.ko{color:#ff5a4a;font-size:34px}
+.evo.ko small{color:#fff}
+.dmg.heal{font-size:30px;color:#5aff7a}
+.dmg.mis{font-size:28px;color:#d8e0ff}
+.dmg.abl{font-size:24px;color:#ffb0ff}
+.dmg.buf{font-size:22px;color:#ffe680}
+.dmg.itm{font-size:26px;color:#ffd23a}
+.c-par{filter:drop-shadow(0 0 5px #ffe14a) brightness(1.08)}
+.c-brn{filter:sepia(.3) saturate(1.5) drop-shadow(0 0 6px #ff6a10)}
+.c-psn{filter:saturate(1.3) drop-shadow(0 0 7px #b04ae0)}
+.v.ko{filter:grayscale(.55) brightness(.85);animation:none}
+.hp{width:84px;height:9px;margin:4px auto 0;background:rgba(20,10,20,.8);border:2px solid #0c0810;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.5);overflow:hidden;opacity:0;transition:opacity .4s}
+.hp.on{opacity:1}
+.hp i{display:block;height:100%;width:100%;transition:width .25s,background-color .25s}
+.en{display:none;width:84px;height:5px;margin:2px auto 0;background:rgba(20,10,20,.8);border:1.5px solid #0c0810;border-radius:4px;overflow:hidden}
+.en.on{display:block}
+.en i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff9a20,#ffe14a);transition:width .25s}
+.en.full i{background:linear-gradient(90deg,#ffe14a,#fff6c0);animation:enp .45s ease-in-out infinite alternate}
+@keyframes enp{from{filter:brightness(1)}to{filter:brightness(1.7)}}
+.mvn.sup{font-size:30px;padding:4px 16px 5px;border-width:3px;color:#ffe14a;box-shadow:0 0 22px var(--mc),0 0 44px var(--mc);animation-duration:2.2s}
+.c-frb{filter:saturate(.6) brightness(1.1) drop-shadow(0 0 6px #8ae6ff)}
+.c-drw{filter:brightness(.85) saturate(.8) drop-shadow(0 0 5px #9ab0ff)}
+.ar{position:absolute;left:24px;top:24px;z-index:9900;padding:5px 14px 6px;border-radius:12px;background:rgba(20,10,30,.72);border:2px solid #ffe14a;font:700 20px "Segoe UI",Arial,sans-serif;color:#fff;pointer-events:none}
+.ar small{display:block;font-size:15px;font-weight:600;color:#ffe680}
+@keyframes evo{0%{transform:translate(-50%,10px) scale(.3);opacity:0}12%{transform:translate(-50%,-10px) scale(1.2);opacity:1}25%{transform:translate(-50%,-14px) scale(1)}
+  80%{opacity:1}100%{transform:translate(-50%,-50px);opacity:0}}
+</style></head><body><canvas id="fx" width="1920" height="1080"></canvas><script>
+/*ART*/
+/*ENGINE*/
+</script></body></html>
